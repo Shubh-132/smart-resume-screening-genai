@@ -1,0 +1,49 @@
+# --- Environment / secrets ---
+.env
+*.env
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+
+# --- Testing ---
+.pytest_cache/
+.coverage
+htmlcov/
+
+# --- Database ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Data (never commit real resumes or personal data) ---
+data/sample_resumes/*.pdf
+data/sample_resumes/*.docx
+data/uploads/
+*.csv
+
+# --- Logs ---
+*.log
+logs/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Docker ---
+*.env.local
+
+# --- FAISS index artifacts (regenerated at runtime) ---
+*.index
+*.faiss

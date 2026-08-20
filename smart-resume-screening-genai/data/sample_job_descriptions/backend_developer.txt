@@ -1,0 +1,8 @@
+Backend Developer
+
+We are looking for a Backend Developer with 2+ years of experience to join our engineering team.
+
+Required: Java, Spring Boot, PostgreSQL, Docker, REST APIs
+B.Tech/B.E. in Computer Science or related field.
+
+Preferred: AWS, Kubernetes
