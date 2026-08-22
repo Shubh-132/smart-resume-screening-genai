@@ -202,32 +202,50 @@ This project is being built in phases:
 - [x] Phase 11 — Streamlit dashboard
 - [x] Phase 12 — Candidate comparison
 - [x] Phase 13 — AI interview questions
-- [ ] Phase 14 — AI resume improvement
-- [ ] Phase 15 — Database
-- [ ] Phase 16 — FastAPI integration
-- [x] Phase 17 — Testing (31 tests: parser, JD analyzer, candidate extraction, scoring, ranking)
-- [ ] Phase 18 — Docker
+- [x] Phase 14 — AI resume improvement
+- [x] Phase 15 — Database (SQLite, PostgreSQL-ready)
+- [x] Phase 16 — FastAPI integration
+- [x] Phase 17 — Testing (44 tests: parser, JD analyzer, candidate extraction, scoring, ranking, resume improvement, database, API)
+- [x] Phase 18 — Docker
 - [x] Phase 19 — GitHub documentation
 - [x] Phase 20 — Deployment (Streamlit Community Cloud)
-- [ ] Phase 21 — Portfolio and interview preparation
+- [x] Phase 21 — Portfolio and interview preparation (see `docs/PORTFOLIO.md`)
 
-**Current state:** the full core pipeline works end-to-end — paste a JD, upload resumes, get a ranked, explainable shortlist, compare candidates, and generate interview questions — runnable entirely offline with no API key. Adding an `ANTHROPIC_API_KEY` upgrades the analysis and interview generation from rule-based to LLM-generated automatically, with no code changes needed.
+**Current state:** all 21 phases complete. The full pipeline works end-to-end — paste a JD, upload resumes, get a ranked, explainable shortlist, compare candidates, generate interview questions, and get resume improvement suggestions — runnable entirely offline with no API key. Adding an `ANTHROPIC_API_KEY` upgrades analysis, interview generation, and resume improvement from rule-based to LLM-generated automatically, with no code changes needed. Results can optionally persist to a SQLite database via the FastAPI layer.
 
 ## Quick Start (Demo)
 
 ```bash
 venv\Scripts\activate.bat        # Windows
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 streamlit run frontend/streamlit_app.py
 ```
 Then in the browser tab that opens: paste the contents of `data/sample_job_descriptions/backend_developer.txt` into the sidebar, upload the 4 files in `data/sample_resumes/`, and click **Analyze & Rank Candidates**.
 
+To also run the FastAPI backend (optional — the Streamlit app doesn't require it):
+```bash
+uvicorn app.main:app --reload
+```
+API docs at `http://localhost:8000/docs`.
+
 ## Testing
 
 ```bash
+pip install -r requirements-dev.txt
 pytest tests/ -v
 ```
-31 tests covering the resume parser, JD analyzer, candidate extraction, and scoring engine — all runnable without any API key or network call, since the scoring/matching logic is deliberately kept separate from the GenAI calls.
+44 tests covering the resume parser, JD analyzer, candidate extraction, scoring engine, resume improvement, database layer, and FastAPI endpoints — all runnable without any API key or network call, since the scoring/matching logic is deliberately kept separate from the GenAI calls.
+
+## Docker
+
+```bash
+docker-compose up --build
+```
+This starts both the Streamlit UI (`localhost:8501`) and the FastAPI service (`localhost:8000`). To run just one service standalone:
+```bash
+docker build -t resume-screening-ui .
+docker run -p 8501:8501 --env-file .env resume-screening-ui
+```
 
 ## Deployment
 
@@ -236,7 +254,19 @@ Deployed on **Streamlit Community Cloud** (free tier, connects directly to GitHu
 2. Go to [share.streamlit.io](https://share.streamlit.io), sign in with GitHub
 3. Deploy with main file path: `frontend/streamlit_app.py`
 
-`requirements.txt` is intentionally kept lean (only what the deployed app actually imports) so the cloud build finishes quickly.
+`requirements.txt` is intentionally kept lean (only what the deployed Streamlit app actually imports) so the cloud build finishes quickly — use `requirements-dev.txt` for local development, testing, and the FastAPI/Docker setup, which includes `pytest`, `fastapi`, and `sqlalchemy`.
+
+## API Documentation
+
+With the FastAPI service running (`uvicorn app.main:app --reload`), interactive docs are auto-generated at `/docs`. Key endpoints:
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/health` | Health check |
+| POST | `/api/jobs/analyze` | Parse a job description into structured requirements |
+| POST | `/api/resumes/upload` | Upload and parse a single resume |
+| POST | `/api/candidates/rank` | Upload multiple resumes + a JD, get ranked results |
+| POST | `/api/interview/questions` | Generate interview questions for a candidate |
 
 ## Limitations
 
