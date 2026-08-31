@@ -18,6 +18,9 @@ import streamlit as st
 from app.services.jd_analyzer import analyze_job_description
 from app.services.ranking_service import rank_candidates
 from app.services.interview_service import generate_interview_questions
+from app.services.resume_improvement_service import suggest_resume_improvements
+from app.services.candidate_extractor import extract_candidate_info
+from app.services.resume_parser import parse_resume
 
 st.set_page_config(page_title="Smart Resume Screening", layout="wide")
 
@@ -43,6 +46,57 @@ with st.sidebar:
     )
 
     run_button = st.button("🔍 Analyze & Rank Candidates", type="primary", use_container_width=True)
+
+# ---------------------------------------------------------------------------
+# Standalone ATS Resume Checker — works independently, no JD or ranking
+# flow required. Useful for a candidate checking their own resume.
+# ---------------------------------------------------------------------------
+with st.expander("📈 Check Your Own Resume's ATS Score (no job description needed)", expanded=False):
+    st.caption(
+        "Upload just your resume to get a structural/ATS-friendliness score and "
+        "improvement suggestions — independent of any specific job."
+    )
+    own_resume_file = st.file_uploader(
+        "Upload your resume (PDF or DOCX)", type=["pdf", "docx"], key="own_resume_uploader"
+    )
+    if st.button("Check ATS Score", key="check_ats_button"):
+        if not own_resume_file:
+            st.error("Please upload a resume first.")
+        else:
+            tmp_dir = Path(tempfile.mkdtemp())
+            tmp_path = tmp_dir / own_resume_file.name
+            tmp_path.write_bytes(own_resume_file.getbuffer())
+
+            with st.spinner("Analyzing your resume..."):
+                parsed = parse_resume(tmp_path)
+                extracted = extract_candidate_info(parsed.raw_text)
+                suggestions = suggest_resume_improvements(parsed.raw_text, extracted.skills)
+
+            score_color = "🟢" if suggestions.resume_score >= 85 else "🟡" if suggestions.resume_score >= 60 else "🔴"
+            st.metric("ATS / Structure Score", f"{score_color} {suggestions.resume_score}/100")
+            st.write(suggestions.summary_feedback)
+
+            st.markdown("**Detected skills:** " + (", ".join(extracted.skills) or "None detected"))
+
+            if suggestions.weak_sections:
+                st.markdown("**Weak areas:**")
+                for w in suggestions.weak_sections:
+                    st.markdown(f"- {w}")
+
+            if suggestions.ats_recommendations:
+                st.markdown("**Recommendations:**")
+                for rec in suggestions.ats_recommendations:
+                    st.markdown(f"- {rec}")
+
+            if suggestions.missing_common_skills:
+                st.markdown(
+                    "**Commonly expected skills not found:** "
+                    + ", ".join(suggestions.missing_common_skills)
+                )
+
+            st.caption(
+                "🤖 LLM-generated" if suggestions.source == "llm" else "📐 Rule-based (no API key configured)"
+            )
 
 if not run_button and "results" not in st.session_state:
     st.info("Paste a job description and upload resumes in the sidebar, then click **Analyze & Rank Candidates**.")
@@ -92,8 +146,8 @@ with st.expander("📋 Parsed Job Requirements", expanded=False):
     st.write("**Required:**", ", ".join(job.required_skills) or "None detected")
     st.write("**Preferred:**", ", ".join(job.preferred_skills) or "None detected")
 
-tab_ranking, tab_compare, tab_interview = st.tabs(
-    ["🏆 Ranking", "⚖️ Compare Candidates", "🎤 Interview Questions"]
+tab_ranking, tab_compare, tab_interview, tab_improve = st.tabs(
+    ["🏆 Ranking", "⚖️ Compare Candidates", "🎤 Interview Questions", "📈 Resume Improvement"]
 )
 
 with tab_ranking:
@@ -197,6 +251,36 @@ with tab_interview:
             st.markdown("**Behavioral Questions**")
             for q in questions.behavioral:
                 st.markdown(f"- {q}")
+
+with tab_improve:
+    st.subheader("Resume Improvement Suggestions")
+    improve_candidate_name = st.selectbox(
+        "Select a candidate", [r.name for r in results], key="improve_candidate_select"
+    )
+    improve_result = next(r for r in results if r.name == improve_candidate_name)
+    improve_resume_text = st.session_state.get("resume_texts", {}).get(improve_candidate_name, "")
+
+    if st.button("Get Improvement Suggestions", key="get_improvements_button"):
+        with st.spinner("Analyzing resume structure..."):
+            suggestions = suggest_resume_improvements(improve_resume_text, improve_result.matched_skills)
+
+        score_color = "🟢" if suggestions.resume_score >= 85 else "🟡" if suggestions.resume_score >= 60 else "🔴"
+        st.metric("ATS / Structure Score", f"{score_color} {suggestions.resume_score}/100")
+        st.write(suggestions.summary_feedback)
+
+        if suggestions.weak_sections:
+            st.markdown("**Weak areas:**")
+            for w in suggestions.weak_sections:
+                st.markdown(f"- {w}")
+
+        if suggestions.ats_recommendations:
+            st.markdown("**Recommendations:**")
+            for rec in suggestions.ats_recommendations:
+                st.markdown(f"- {rec}")
+
+        st.caption(
+            "🤖 LLM-generated" if suggestions.source == "llm" else "📐 Rule-based (no API key configured)"
+        )
 
 st.divider()
 with st.expander("⚖️ Responsible AI"):
